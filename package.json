@@ -1,0 +1,22 @@
+{
+  "name": "claude-event-harness",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env harness/gateway/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "replay": "node harness/gym/replay.mjs",
+    "ingest": "node --env-file-if-exists=.env harness/gateway/ingest.mjs",
+    "supervise": "node harness/gateway/supervise.mjs",
+    "poll": "node --env-file-if-exists=.env harness/gateway/poll.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:live": "node --env-file-if-exists=.env harness/gym/live-check.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

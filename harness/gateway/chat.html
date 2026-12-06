@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Main · Agent workspace</title>
+    <style>
+      :root {
+        font:
+          16px/1.5 "DM Sans",
+          system-ui,
+          sans-serif;
+        color: #1a3030;
+        background: #f7f8f4;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 1160px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 235px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+      aside {
+        padding: 26px 16px;
+        border-right: 1px solid #c7d4ce;
+      }
+      section {
+        padding: 24px clamp(16px, 4vw, 56px);
+      }
+      h1,
+      h2,
+      p {
+        margin: 0 0 10px;
+      }
+      h2,
+      summary,
+      label {
+        font-size: 0.95rem;
+        font-weight: 650;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+      }
+      button {
+        padding: 7px 12px;
+        border: 1px solid #aeccc1;
+        border-radius: 8px;
+        color: #174d40;
+        background: white;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      button[aria-current="true"],
+      button.primary {
+        background: #125845;
+        color: white;
+      }
+      #chats button {
+        display: block;
+        width: 100%;
+        margin: 6px 0;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+        text-align: left;
+      }
+      a {
+        color: #155442;
+      }
+      #history {
+        min-height: 25vh;
+      }
+      article {
+        margin: 14px 0;
+        padding: 12px 16px;
+        background: white;
+        border: 1px solid #d3dfd8;
+        border-radius: 10px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      article strong {
+        display: block;
+      }
+      article.user {
+        background: #e3f0e9;
+      }
+      textarea,
+      input {
+        background: white;
+        color: inherit;
+        border: 1px solid #a3bab0;
+        border-radius: 8px;
+        padding: 9px;
+        width: 100%;
+      }
+      textarea {
+        min-height: 82px;
+        resize: vertical;
+      }
+      details {
+        margin: 14px 0;
+      }
+      summary {
+        cursor: pointer;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #error {
+        color: #882f21;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #compose button {
+        margin-top: 6px;
+      }
+      small {
+        color: #526760;
+      }
+      @media (max-width: 720px) {
+        main {
+          display: block;
+        }
+        aside {
+          padding: 12px 16px;
+          border-bottom: 1px solid #c7d4ce;
+          border-right: none;
+        }
+        #chats {
+          max-height: 112px;
+          overflow: auto;
+        }
+        section {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <aside>
+        <h2>Conversations</h2>
+        <button id="new">New conversation</button>
+        <nav id="chats" aria-label="Conversations"></nav>
+        <details>
+          <summary>Profile token</summary>
+          <input
+            id="token"
+            type="password"
+            autocomplete="off"
+            aria-label="Profile token"
+          /><button id="connect">Connect</button>
+        </details>
+        <a href="/architecture">Architecture</a>
+      </aside>
+      <section>
+        <header>
+          <h1>Main</h1>
+          <small id="connection"></small>
+        </header>
+        <div id="error" role="alert"></div>
+        <div id="history" aria-label="Conversation history"></div>
+        <form id="compose">
+          <label for="message">Message</label
+          ><textarea
+            id="message"
+            placeholder="Ask a question or describe a job to launch…"
+            required
+          ></textarea
+          ><button class="primary">Send</button>
+        </form>
+        <details open>
+          <summary>Jobs and outputs</summary>
+          <div id="jobs"></div>
+        </details>
+        <details>
+          <summary>Procedural memory</summary>
+          <div id="procedures"></div>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

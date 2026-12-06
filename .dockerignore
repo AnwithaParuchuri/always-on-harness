@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.state
+.venv
+.harbor-venv-*
+.gym
+harness/gym/tasks
+RSIHub
+.git
+**/.DS_Store
+.ruff_cache
+**/__pycache__
+
+node_modules

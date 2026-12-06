@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One always-on Claude harness · Architecture</title>
+<style>
+:root{color-scheme:light;--ink:#192e34;--muted:#465c61;--line:#b6c6c4;--paper:#f6f8f5;--green:#105946;--amber:#774d0a;--blue:#354f76;font:16px/1.47 "Inter",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0}main{max-width:1060px;margin:auto;padding:36px clamp(16px,4vw,48px) 60px}header{border-top:4px solid var(--green);padding-top:20px}h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.05;letter-spacing:-.055em}header p{max-width:72ch;margin:12px 0;color:var(--muted)}h2{font-size:1.3rem;letter-spacing:-.025em;margin:32px 0 12px}h3{font-size:1.03rem;line-height:1.35}a{color:var(--green);text-underline-offset:3px}a:focus-visible{outline:2px solid currentColor;outline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.9rem}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:10px}.box{background:white;border:1px solid var(--line);border-radius:12px;padding:15px}.box p{font-size:.94rem;color:var(--muted);margin-top:5px}.center{max-width:720px;margin:auto}.core{background:#e5f3ec;border:2px solid #438773}.arrow{text-align:center;color:var(--green);font-size:.86rem;margin:5px 0;font-weight:650}.arrow:before{content:"↓";display:block;font-size:1.25rem;line-height:1}.tag{font-size:.72rem;font-weight:700;letter-spacing:.015em;display:inline-block;margin-bottom:6px;padding:2px 7px;border-radius:5px}.existing{color:var(--green);background:#e2f4e9}.partial{color:var(--amber);background:#fff1d2}.pending{color:var(--blue);background:#e9eff9}.branch{border-left:3px solid var(--line);padding-left:12px;margin:12px 0;font-size:.94rem}.note{margin-top:12px;color:var(--muted);max-width:88ch}.flow-list{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.flow-list li{font-size:.92rem}.flow-list li:not(:last-child)::after{content:" →";color:var(--green);font-weight:bold}.panel{background:#eef3ef;padding:16px;border-radius:12px;margin-top:14px}code{overflow-wrap:anywhere}.key{font-size:.84rem}section{scroll-margin-top:12px}
+@media(max-width:540px){main{padding-top:18px}.row{grid-template-columns:1fr}.box{padding:11px 14px}h2{margin-top:24px}}
+@media print{main{max-width:none;padding:0}nav{display:none}.box,.panel{break-inside:avoid}h2{break-after:avoid}body{font-size:10pt}}
+</style>
+</head>
+<body><main>
+<header><h1>One always-on Claude harness</h1><p>The gateway stays available between events. When a turn is needed, Claude Agent SDK runs the assistant named <strong>main</strong> in the selected conversation.</p>
+<nav aria-label="Diagram sections"><a href="#live">Live event path</a><a href="#availability">Heartbeat and availability</a><a href="#state">State and memory</a><a href="#gym">Evaluation and learning</a></nav>
+<p class="key">Arrows trace event delivery, Claude turns and evaluation.</p></header>
+<section id="live"><h2>Live event path</h2>
+<div class="row">
+<article class="box"><span class="tag existing">Implemented</span><h3>Web chat</h3><p>A user sends a message or reopens a conversation.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Environment adapters</h3><p>Receive authenticated webhooks, cursor-based HTTP pages, or a stream of normalized events.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Timers and job results</h3><p>Emit a due event from a saved timer or job plan. A completed subgoal commits its output before the next subgoal becomes eligible.</p></article>
+</div>
+<div class="arrow">Normalize the input</div>
+<article class="box center"><span class="tag existing">Implemented</span><h3>Shared event format</h3><p>Source, event ID, type, subject, data, and optional event time. Both live inputs and Harbor steps use this schema.</p></article>
+<div class="arrow">Admit and route the event</div>
+<article class="box center"><span class="tag existing">Implemented</span><h3>Always-on gateway</h3><p>Resolve the owner and conversation, check for duplicates and stale updates, then evaluate saved watches. Matched work is queued in SQLite. Other updates can advance observed state without invoking Claude.</p></article>
+<p class="branch"><strong>No matching watch?</strong> Update the latest observation without calling the model. A duplicate delivery produces no new notification.</p>
+<div class="arrow">Chat, due task, or matching watch wakes a turn</div>
+<article class="box center core"><span class="tag existing">SDK runtime</span><h3>Claude Agent SDK runs main</h3><p>Load instructions, the conversation checkpoint, and the allowed tools. Claude chooses actions, reads results, and produces a reply. The configured model runs only when work needs it.</p></article>
+<div class="arrow">During a turn, main can use</div>
+<div class="row">
+<article class="box"><span class="tag existing">Existing</span><h3>Skills and MCP tools</h3><p>Grocery, support, and merchant skills share one assistant. Typed tools read or change application state within the turn’s permissions.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Scoped subagent</h3><p>A named reviewer receives a bounded question and returns findings to main. The SDK reports task lifecycle events.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Watches and scheduled work</h3><p>Tool requests go back to the gateway for durable registration. Future events return through the same input path.</p></article>
+</div>
+<p class="branch"><strong>Return path</strong> &nbsp; main → commit result and checkpoint → deliver to the originating chat or job history.</p></section>
+<section id="availability"><h2>Heartbeat and availability</h2>
+<div class="row">
+<article class="box"><span class="tag existing">Implemented</span><h3>Mac supervisor → gateway</h3><p>A launchd agent starts the gateway at login and restarts it after an unexpected exit. While the Mac is asleep, local work waits until it wakes.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Health check → worker status</h3><p>The Node gateway exposes <code>/healthz</code> and its last heartbeat timestamp. Checking health uses no model tokens.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Periodic heartbeat → event inbox</h3><p>While running, the gateway periodically checks durable state for missed deadlines and work needing attention. On startup or wake, it reconciles overdue items. A turn is queued only when work becomes actionable.</p></article>
+</div>
+<p class="branch"><strong>Example.</strong> An order update normally triggers its watch immediately. If a promised check is still pending after the Mac wakes, reconciliation uses the saved job ID to enqueue it once.</p></section>
+<section id="state"><h2>What survives between turns?</h2>
+<div class="row">
+<article class="box"><span class="tag existing">Existing</span><h3>Gateway ↔ SQLite</h3><p>Sessions, queued runs, outcomes, application state, and the last committed SDK session ID. Subscriptions, job plans, due times and each completed output share the same database.</p></article>
+<article class="box"><span class="tag existing">Existing</span><h3>SDK ↔ conversation</h3><p>Resume the Claude session from its checkpoint. Native compaction reduces active context on long conversations.</p></article>
+<article class="box"><span class="tag existing">Existing</span><h3>SDK ↔ user memory</h3><p>Profile-scoped <code>MEMORY.md</code> and topic files carry preferences into a fresh chat. A bounded preview follows topic links in the index for fresh-chat recall.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Job ↔ plan and outputs</h3><p>Persist progress, child results, and artifacts so main can answer a status question after a restart.</p></article>
+</div>
+<p class="note"><strong>Controls across the path.</strong> Tool allowlists, memory path guards, budgets, and SDK tool and compaction events exist. The saved envelope and run ID link each delivered reply to its input.</p></section>
+<section id="gym"><h2>How the gym and optimization connect</h2>
+<div class="row">
+<article class="box"><span class="tag existing">Existing</span><h3>Harbor and VibeLifeBench</h3><p>Harbor advances a simulated world, supplies mock tools, and scores outcomes. Each benchmark step invokes the shared Claude runtime.</p></article>
+<article class="box"><span class="tag existing">Implemented</span><h3>Event replay and reports</h3><p>Replay uses the live router across 30 virtual days and two restarts. The live-model regression checks subgoal output transfer and fresh-session recall. Harbor reports rewards and tool traces.</p></article>
+<article class="box"><span class="tag existing">Recipe exists</span><h3>RSIHub</h3><p>Propose a prompt or skill change, run Harbor evaluations, and compare with baseline. User-specific procedures have a separate review gate with recorded test evidence.</p></article>
+</div>
+<div class="panel"><h3>Optimization loop</h3><ol class="flow-list"><li>Candidate prompt or skill</li><li>Claude runtime in Harbor</li><li>Verifier and metrics</li><li>RSIHub comparison</li><li>Next candidate</li></ol></div>
+<p class="note"><strong>Later training path.</strong> The gym exports scored trajectories and original verifier rewards as JSONL. Model training and evaluation of new weights are a separate experiment.</p></section>
+</main></body></html>

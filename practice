@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+uv sync --locked
+npm ci --ignore-scripts --no-audit --no-fund --silent
+exec node --env-file-if-exists=.env harness/gateway/server.mjs

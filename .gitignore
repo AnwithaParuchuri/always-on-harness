@@ -1,0 +1,16 @@
+.venv/
+.harbor-venv-*/
+.gym/
+RSIHub/
+/harness/gym/tasks/
+.state/
+.env
+.env.*
+!.env.example
+.DS_Store
+.ruff_cache/
+.claude/settings.local.json
+__pycache__/
+*.py[cod]
+
+node_modules/

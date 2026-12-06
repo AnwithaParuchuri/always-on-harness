@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Harness event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "source", "id", "type", "subject", "data"],
+  "properties": {
+    "version": {"const": 1},
+    "source": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+    "id": {"type": "string", "minLength": 1, "maxLength": 192},
+    "type": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,95}$"},
+    "subject": {"type": "string", "minLength": 1, "maxLength": 256},
+    "time": {"type": "string", "format": "date-time"},
+    "data": {"type": "object"}
+  }
+}

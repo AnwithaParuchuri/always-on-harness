@@ -1,0 +1,26 @@
+services:
+  harness:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${HARNESS_DOCKER_PORT:-8080}:8080"
+    environment:
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      ANTHROPIC_AUTH_TOKEN: "${ANTHROPIC_AUTH_TOKEN:-}"
+      ANTHROPIC_BASE_URL: "${HARNESS_DOCKER_MODEL_URL:-https://api.anthropic.com}"
+      CLAUDE_CODE_OAUTH_TOKEN: "${CLAUDE_CODE_OAUTH_TOKEN:-}"
+      HARNESS_TOKEN: "${HARNESS_TOKEN:?Set HARNESS_TOKEN}"
+      HARNESS_MODEL: "${HARNESS_MODEL:-}"
+      HARNESS_FALLBACK_MODEL: "${HARNESS_FALLBACK_MODEL:-}"
+      HARNESS_USER_TOKENS: "${HARNESS_USER_TOKENS:-}"
+    volumes:
+      - harness-state:/data
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  harness-state:

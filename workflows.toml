@@ -1,0 +1,39 @@
+[workflows.main]
+tool_preset = "scoped"
+description = "The assistant for chat, scheduled work and environment updates."
+instructions = "Choose the skill relevant to the request. Save future one-off tasks with schedule_job and subscriptions with watch_event. For time ambiguity ask the user. Use launch_job for multi-step background work. Read progress and outputs with get_job. Use the reviewer for a bounded second opinion when helpful. Use tools to verify current facts."
+skills = ["workflow-template", "grocery-basket", "order-support", "merchant-summary"]
+tools = ["launch_job", "get_job", "cancel_job", "propose_procedure", "schedule_job", "watch_event", "read_note", "save_note", "search_catalog", "get_order_history", "get_cart", "replace_cart", "lookup_order", "get_support_policy", "get_merchant_metrics"]
+memory_scope = "profile"
+[workflows.main.subagents.reviewer]
+description = "Review a proposed plan or calculation using supplied evidence."
+prompt = "Review the evidence in the task. Report gaps or arithmetic errors."
+tools = []
+max_turns = 3
+
+[workflows.template]
+description = "Starter workflow with native cross-session memory and typed output."
+instructions = "Use the workflow-template skill. Make saved preferences available in fresh sessions through Claude Code auto memory."
+skills = ["workflow-template"]
+tools = ["read_note", "save_note"]
+memory_scope = "profile"
+output_schema = { type = "object", required = ["message"], additionalProperties = false, properties = { message = { type = "string" } } }
+
+[workflows.grocery]
+description = "Build and revise a grocery cart against a fixture catalog."
+instructions = "Use the grocery-basket skill. Treat the catalog and cart tool results as authoritative. The demo catalog exposes prices in USD cents and does not model taxes or delivery fees."
+skills = ["grocery-basket"]
+tools = ["search_catalog", "get_order_history", "get_cart", "replace_cart"]
+memory_scope = "profile"
+
+[workflows.support]
+description = "Look up an order and explain the next step using a fixture support policy."
+instructions = "Use the order-support skill. Base status and policy explanations on the configured support tools."
+skills = ["order-support"]
+tools = ["lookup_order", "get_support_policy"]
+
+[workflows.merchant]
+description = "Explain fixture merchant performance for a reporting period."
+instructions = "Use the merchant-summary skill. Cite the requested period and report the sample size when comparing rates."
+skills = ["merchant-summary"]
+tools = ["get_merchant_metrics"]

@@ -1,0 +1,4 @@
+{"version": 1, "source": "orders", "id": "on-time", "type": "order.eta_changed", "subject": "DD-1001", "data": {"eta_minutes": 1110}, "time": "2027-01-01T17:00:00Z"}
+{"version": 1, "source": "orders", "id": "late", "type": "order.eta_changed", "subject": "DD-1001", "data": {"eta_minutes": 1155}, "time": "2027-01-01T17:05:00Z"}
+{"version": 1, "source": "orders", "id": "late", "type": "order.eta_changed", "subject": "DD-1001", "data": {"eta_minutes": 1155}, "time": "2027-01-01T17:05:00Z"}
+{"version": 1, "source": "orders", "id": "older", "type": "order.eta_changed", "subject": "DD-1001", "data": {"eta_minutes": 1190}, "time": "2027-01-01T16:50:00Z"}

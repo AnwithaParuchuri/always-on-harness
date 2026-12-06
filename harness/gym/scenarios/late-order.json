@@ -1,0 +1,154 @@
+{
+  "start": "2027-01-01T00:00:00Z",
+  "steps": [
+    {
+      "chat": {
+        "version": 1,
+        "source": "chat",
+        "id": "subscribe",
+        "type": "chat.message",
+        "subject": "practice",
+        "data": {
+          "text": "Let me know if order DD-1001 will arrive after 7 pm. Plan a follow-up report."
+        }
+      },
+      "turn": {
+        "source": "chat",
+        "output": "Scheduled",
+        "actions": [
+          {
+            "id": "watch-1",
+            "kind": "watch",
+            "source": "orders",
+            "event_type": "order.eta_changed",
+            "subject": "DD-1001",
+            "field": "eta_minutes",
+            "op": "gt",
+            "value": 1140,
+            "instruction": "Report the late ETA."
+          },
+          {
+            "id": "job-1",
+            "kind": "job",
+            "title": "Follow-up report",
+            "subgoals": [
+              {
+                "instruction": "Collect initial findings",
+                "wait_seconds": 86400
+              },
+              {
+                "instruction": "Review and summarize prior findings",
+                "wait_seconds": 2505600
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "version": 1,
+        "source": "orders",
+        "id": "on-time",
+        "type": "order.eta_changed",
+        "subject": "DD-1001",
+        "data": {
+          "eta_minutes": 1110
+        },
+        "time": "2027-01-01T17:00:00Z"
+      },
+      "decision": "observed"
+    },
+    {
+      "restart": true
+    },
+    {
+      "event": {
+        "version": 1,
+        "source": "orders",
+        "id": "late",
+        "type": "order.eta_changed",
+        "subject": "DD-1001",
+        "data": {
+          "eta_minutes": 1155
+        },
+        "time": "2027-01-01T17:05:00Z"
+      },
+      "decision": "wake",
+      "turn": {
+        "source": "orders",
+        "output": "ETA 7:15 pm"
+      }
+    },
+    {
+      "event": {
+        "version": 1,
+        "source": "orders",
+        "id": "late",
+        "type": "order.eta_changed",
+        "subject": "DD-1001",
+        "data": {
+          "eta_minutes": 1155
+        },
+        "time": "2027-01-01T17:05:00Z"
+      },
+      "decision": "duplicate"
+    },
+    {
+      "event": {
+        "version": 1,
+        "source": "orders",
+        "id": "older",
+        "type": "order.eta_changed",
+        "subject": "DD-1001",
+        "data": {
+          "eta_minutes": 1190
+        },
+        "time": "2027-01-01T16:50:00Z"
+      },
+      "decision": "stale"
+    },
+    {
+      "advance_days": 1,
+      "turn": {
+        "source": "job",
+        "prior": [],
+        "output": "Initial findings"
+      }
+    },
+    {
+      "advance_days": 29,
+      "interrupt": {
+        "step": 1
+      }
+    },
+    {
+      "restart": true,
+      "turn": {
+        "source": "job",
+        "prior": [
+          "Initial findings"
+        ],
+        "output": "Final report"
+      }
+    }
+  ],
+  "expect": {
+    "actions": [
+      [
+        "job",
+        "succeeded"
+      ],
+      [
+        "watch",
+        "succeeded"
+      ]
+    ],
+    "turns": [
+      "chat",
+      "orders",
+      "job",
+      "job"
+    ]
+  }
+}
