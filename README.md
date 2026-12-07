@@ -43,7 +43,7 @@ uv run --locked python -m harness.gym run --task community_household_groupbuy_30
 
 The Chrome UI check uses the default macOS Chrome installation, or `CHROME_BIN`. Replay advances **30 virtual days**, restarts the event store twice, and interrupts an in-flight subgoal. It uses the production scheduler, router and database with scripted SDK results. Harbor runs the source task and verifier in Docker. Omit `--reference` and choose a model to evaluate actual agent actions. Use `--steps 2` for a shorter live episode. Full tasks have 25, 25, or 30 steps. Stop conditions and partial-score behavior are described in the [gym guide](harness/gym/README.md).
 
-The [interview prep audit](specs/interview-prep-audit.md) maps research topics and practice exercises to the work-trial format.
+The [interview prep audit](specs/interview-prep-audit.md) maps research topics to the work-trial format. The [advanced evaluation guide](docs/agent-evaluation-and-failure-diagnosis.md) walks through a cart fixture, failure diagnosis, and a matched experiment. The [grocery basket specialist design](docs/grocery-basket-specialist.md) describes a configured subagent, a planning skill, and a verified cart write.
 
 ## Adapt it to an assignment
 
