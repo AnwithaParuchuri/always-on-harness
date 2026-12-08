@@ -1,5 +1,20 @@
 # Harbor gym
 
+## Grocery specialist on local Qwen
+
+The bundled `grocery-research` episode uses the production `main` workflow and its project skill. Harbor supplies two shopper messages. First main delegates a price comparison and returns its findings. The shopper then selects a basket for main to save. The verifier checks the child transcript, retrieval coverage, both quoted outcomes and the final cart. The web gateway evaluation and Harbor use the same task instructions and verifier.
+
+Start the [local Qwen server](#local-qwen-on-apple-silicon), export its model and endpoint settings in your shell, then run:
+
+```bash
+uv run --locked python -m harness.gym run --task grocery-research \
+  --model qwen-local --max-turns 12 --step-timeout 540
+```
+
+The [task](scenarios/grocery-research/task.toml) ships in the repository. Install Harbor using the setup command below. Each run writes its score and per-step traces under `.gym/jobs`. For the same episode through the chat gateway, run `HARNESS_TIMEOUT_SECONDS=540 npm run test:live -- --grocery-only`.
+
+## VibeLifeBench
+
 Harbor runs the original VibeLifeBench tasks in Docker and supplies their mock services to `GymAgent`. The adapter invokes the same `ClaudeRuntime` used by the chat gateway. Two registered tools let the model discover and call the original mock services through MCP as needed. Each Harbor step starts a fresh conversation against the persistent workspace and mock services. The adapter wraps each step in the shared event envelope and saves it with the trace. The original world and verifier control simulated dates and task scoring. The event-routing replay separately exercises deduplication, restart and virtual-time scheduling through the live gateway store. The adapter records Claude's messages and tool calls in Harbor's trajectory format so the original verifier can read them.
 
 | Task | Steps | Workflow |

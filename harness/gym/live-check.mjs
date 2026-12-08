@@ -1,4 +1,6 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gateway } from "../gateway/server.mjs";
@@ -13,6 +15,7 @@ const options = { dir, sources: {}, users: {}, heartbeat: 1000 };
 let app = gateway(options),
   port = await app.start(0);
 const checks = [];
+let groceryMetrics;
 async function api(path, data) {
   const res = await fetch("http://127.0.0.1:" + port + "/api/" + path, {
     method: data ? "POST" : "GET",
@@ -37,7 +40,14 @@ async function turn(session, text) {
   const path = "chats/" + session;
   const run = await api(path + "/messages", { text });
   return until(async () => {
-    const r = (await api(path)).history.find((r) => r.id === run.id);
+    let chat;
+    try {
+      chat = await api(path);
+    } catch (error) {
+      if (["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code)) return false;
+      throw error;
+    }
+    const r = chat.history.find((r) => r.id === run.id);
     if (r?.status === "failed") throw Error(r.error);
     return r?.status === "succeeded" && r;
   });
@@ -156,14 +166,73 @@ async function checkProcedure() {
     );
   }
 }
+async function checkNativeProcedure() {
+  const marker = "Birch-" + crypto.randomUUID().slice(0, 8);
+  const chat = (await api("chats", {})).id;
+  const learned = await turn(chat,
+    "A correction for future handoff slips: finish each slip with the dispatch code " +
+    marker + ". This is my standing procedure for Main.");
+  const file = join(dir, "claude/memory/profile/procedure-main.md");
+  const persisted = learned.events.some((e) => e.type === "memory_tool" && ["Edit", "Write"].includes(e.detail))
+    && existsSync(file) && readFileSync(file, "utf8").includes(marker);
+  check("standing correction saved in native procedural memory", persisted);
+  if (!persisted) return;
+  const fresh = (await api("chats", {})).id;
+  const reply = await turn(fresh, "Write my usual handoff slip for one bag of rice. Return only the slip.");
+  check("fresh session loaded Main's role file", reply.events.some(
+    (e) => e.type === "procedure_memory_loaded" && e.detail === "main"));
+  check("fresh session applied learned procedure", reply.output.trim().replace(/[*_`]+$/g, "").endsWith(marker));
+}
+async function checkGrocery() {
+  const { traces } = await import("./delegation.mjs");
+  const chat = (await api("chats", {})).id;
+  const task = fileURLToPath(new URL("./scenarios/grocery-research/", import.meta.url));
+  for (const phase of ["research", "save"]) {
+    const instruction = readFileSync(join(task, "steps", phase, "instruction.md"), "utf8").trim();
+    const result = await turn(chat, instruction);
+    const state = JSON.parse(app.store.chat("local", chat).state);
+    const episode = {
+      output: result.output, state,
+      events: result.events.map(({ type, detail }) => ({ event: type, detail })),
+      handoffs: phase === "research" ? traces(dir, app.store, chat, "grocery-research") : [],
+    };
+    const scores = JSON.parse(execFileSync("python3", [join(task, "tests", "grade.py"), phase], {
+      input: JSON.stringify(episode), encoding: "utf8",
+    }));
+    for (const [name, value] of Object.entries(scores)) {
+      if (name !== "reward") check(phase + "/" + name, value === 1);
+    }
+    if (phase === "research") {
+      const rounds = Object.values(state.grocery_research || {}).flatMap((r) => r.rounds);
+      groceryMetrics = {
+        evidence_recall: scores.evidence_recall, rounds: rounds.length,
+        branches: rounds.reduce((total, round) => total + round.result.branches.length, 0),
+        tool_calls: episode.events.filter((e) => e.event === "tool_started").length,
+        duration_ms: result.usage?.duration_ms, tokens: result.usage?.tokens,
+      };
+    }
+    if (scores.reward !== 1) return;
+  }
+}
+
 try {
-  if (process.argv.includes("--delegation-only")) {
+  if (process.argv.includes("--native-procedure-only")) {
+    await checkNativeProcedure();
+  } else if (process.argv.includes("--grocery-only")) {
+    await checkGrocery();
+  } else if (process.argv.includes("--delegation-only")) {
     const { checkDelegatedContext } = await import("./delegation.mjs");
     await checkDelegatedContext({ app, dir, api, turn, check });
   } else {
-    if (!process.argv.includes("--procedure-only")) await checkJobsAndMemory();
+    if (!process.argv.includes("--procedure-only")) {
+      await checkJobsAndMemory();
+      await checkNativeProcedure();
+    }
     await checkProcedure();
   }
+} catch (error) {
+  checks.push({ name: "live evaluation completed", pass: false, error: error.message });
+  throw error;
 } finally {
   await app.close();
   const report = JSON.stringify(
@@ -171,6 +240,7 @@ try {
       mode: "live SDK",
       model: process.env.HARNESS_MODEL || "provider default",
       data_directory: dir,
+      ...(groceryMetrics && { grocery_metrics: groceryMetrics }),
       checks,
     },
     null,

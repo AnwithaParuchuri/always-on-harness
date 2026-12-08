@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const code = (prefix) =>
   prefix + "-" + randomBytes(3).toString("hex").toUpperCase();
-function traces(dir, store, chat) {
+export function traces(dir, store, chat, specialist = "reviewer") {
   const projects = join(dir, "claude/projects");
   const session = store.chat("local", chat).sdk_session_id;
   return JSON.parse(
@@ -19,6 +19,7 @@ function traces(dir, store, chat) {
         "harness.gym.handoff",
         projects,
         session,
+        specialist,
       ],
       { encoding: "utf8" },
     ),

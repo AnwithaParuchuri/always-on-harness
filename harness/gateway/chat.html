@@ -3,195 +3,106 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Main · Agent workspace</title>
-    <style>
-      :root {
-        font:
-          16px/1.5 "DM Sans",
-          system-ui,
-          sans-serif;
-        color: #1a3030;
-        background: #f7f8f4;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-      }
-      main {
-        max-width: 1160px;
-        margin: auto;
-        display: grid;
-        grid-template-columns: 235px minmax(0, 1fr);
-        min-height: 100vh;
-      }
-      aside {
-        padding: 26px 16px;
-        border-right: 1px solid #c7d4ce;
-      }
-      section {
-        padding: 24px clamp(16px, 4vw, 56px);
-      }
-      h1,
-      h2,
-      p {
-        margin: 0 0 10px;
-      }
-      h2,
-      summary,
-      label {
-        font-size: 0.95rem;
-        font-weight: 650;
-      }
-      button,
-      input,
-      textarea {
-        font: inherit;
-      }
-      button {
-        padding: 7px 12px;
-        border: 1px solid #aeccc1;
-        border-radius: 8px;
-        color: #174d40;
-        background: white;
-        cursor: pointer;
-      }
-      button:disabled {
-        opacity: 0.55;
-      }
-      button[aria-current="true"],
-      button.primary {
-        background: #125845;
-        color: white;
-      }
-      #chats button {
-        display: block;
-        width: 100%;
-        margin: 6px 0;
-        text-overflow: ellipsis;
-        overflow: hidden;
-        white-space: nowrap;
-        text-align: left;
-      }
-      a {
-        color: #155442;
-      }
-      #history {
-        min-height: 25vh;
-      }
-      article {
-        margin: 14px 0;
-        padding: 12px 16px;
-        background: white;
-        border: 1px solid #d3dfd8;
-        border-radius: 10px;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-      article strong {
-        display: block;
-      }
-      article.user {
-        background: #e3f0e9;
-      }
-      textarea,
-      input {
-        background: white;
-        color: inherit;
-        border: 1px solid #a3bab0;
-        border-radius: 8px;
-        padding: 9px;
-        width: 100%;
-      }
-      textarea {
-        min-height: 82px;
-        resize: vertical;
-      }
-      details {
-        margin: 14px 0;
-      }
-      summary {
-        cursor: pointer;
-      }
-      pre {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-      #error {
-        color: #882f21;
-      }
-      header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      #compose button {
-        margin-top: 6px;
-      }
-      small {
-        color: #526760;
-      }
-      @media (max-width: 720px) {
-        main {
-          display: block;
-        }
-        aside {
-          padding: 12px 16px;
-          border-bottom: 1px solid #c7d4ce;
-          border-right: none;
-        }
-        #chats {
-          max-height: 112px;
-          overflow: auto;
-        }
-        section {
-          padding: 16px;
-        }
-      }
-    </style>
+    <meta name="theme-color" content="#193a35" />
+    <title>Daybook · Personal assistant</title>
+    <link rel="stylesheet" href="/chat.css" />
   </head>
   <body>
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+      <div class="wordmark">
+        <span class="brand-mark" aria-hidden="true">✳</span> Daybook
+      </div>
+      <button id="new">
+        <span aria-hidden="true">＋</span> New conversation
+      </button>
+      <h2 class="eyebrow">Conversations</h2>
+      <nav id="chats" aria-label="Conversations"></nav>
+      <details id="profile">
+        <summary>Profile token</summary>
+        <label for="token">Access token</label
+        ><input id="token" type="password" autocomplete="off" />
+        <button id="connect">Connect</button>
+      </details>
+    </aside>
     <main>
-      <aside>
-        <h2>Conversations</h2>
-        <button id="new">New conversation</button>
-        <nav id="chats" aria-label="Conversations"></nav>
-        <details>
-          <summary>Profile token</summary>
-          <input
-            id="token"
-            type="password"
-            autocomplete="off"
-            aria-label="Profile token"
-          /><button id="connect">Connect</button>
-        </details>
-        <a href="/architecture">Architecture</a>
-      </aside>
-      <section>
-        <header>
-          <h1>Main</h1>
-          <small id="connection"></small>
-        </header>
-        <div id="error" role="alert"></div>
-        <div id="history" aria-label="Conversation history"></div>
-        <form id="compose">
-          <label for="message">Message</label
-          ><textarea
-            id="message"
-            placeholder="Ask a question or describe a job to launch…"
-            required
-          ></textarea
-          ><button class="primary">Send</button>
-        </form>
-        <details open>
-          <summary>Jobs and outputs</summary>
-          <div id="jobs"></div>
-        </details>
-        <details>
-          <summary>Procedural memory</summary>
-          <div id="procedures"></div>
-        </details>
+      <header class="topbar">
+        <button
+          id="menu"
+          aria-label="Toggle conversations"
+          aria-controls="sidebar"
+          aria-expanded="false"
+        >
+          ☰
+        </button>
+        <span class="agent-name">Main <span>/</span> Personal assistant</span>
+        <span id="connection" role="status">Connecting…</span>
+      </header>
+      <div id="error" role="alert"></div>
+      <div class="tabs" aria-label="Workspace views">
+        <button data-panel="conversation" aria-pressed="true">
+          Conversation
+        </button>
+        <button data-panel="activity" aria-pressed="false">
+          Activity <span id="job-count">0</span>
+        </button>
+      </div>
+      <section id="conversation" aria-label="Conversation">
+        <div class="thread" id="thread">
+          <div id="welcome">
+            <div class="hero-mark" aria-hidden="true">✳</div>
+            <h1>What’s on your list?</h1>
+            <p>Start a conversation with Main, or try one of these requests.</p>
+            <div class="starters">
+              <button
+                data-draft="@grocery-research Compare two taco baskets at Practice Market under $10 each. Both need corn tortillas and roasted tomato salsa. Compare black beans with tofu. Leave my cart unchanged."
+              >
+                <span class="tile-icon plum" aria-hidden="true">⌕</span
+                ><b>Research a basket</b
+                ><small>Compare grocery options within a budget.</small>
+              </button>
+              <button
+                data-draft="Launch a background job to plan a vegetarian dinner for two, then review the shopping list against a $25 budget. Return the result here."
+              >
+                <span class="tile-icon amber" aria-hidden="true">☷</span
+                ><b>Plan a job</b
+                ><small>Break a longer request into steps.</small>
+              </button>
+              <button
+                data-draft="Remember that I prefer corn tortillas when planning taco night."
+              >
+                <span class="tile-icon sage" aria-hidden="true">✧</span
+                ><b>Save a preference</b
+                ><small>Tell Main what to remember for next time.</small>
+              </button>
+            </div>
+          </div>
+          <div id="history" aria-label="Conversation history"></div>
+        </div>
+        <div class="compose-wrap">
+          <form id="compose">
+            <label class="sr-only" for="message">Message Main</label>
+            <textarea
+              id="message"
+              placeholder="Message Main…"
+              rows="2"
+              maxlength="16000"
+              required
+            ></textarea>
+            <div class="composer-foot">
+              <span>⌘ / Ctrl + Enter to send</span
+              ><button id="send" type="submit">
+                Send <span aria-hidden="true">↑</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <section id="activity" hidden>
+        <h1>Activity</h1>
+        <h2>Jobs and outputs</h2>
+        <div id="jobs"></div>
+        <h2>Procedure reviews</h2>
+        <div id="procedures"></div>
       </section>
     </main>
     <script type="module" src="/app.js"></script>

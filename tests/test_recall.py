@@ -90,3 +90,8 @@ class SeededRecallTests(unittest.TestCase):
             self.assertEqual(handoffs(projects, "session")[0]["returned"], "")
             write(path, [call, notification("invocation")])
             self.assertIn("receipt-123", handoffs(projects, "session")[0]["returned"])
+            write(child_dir / "agent-child.jsonl", [row("user", "Review the receipt"),
+                  row("assistant", [{"type": "text", "text": "receipt-123\nverified"}])])
+            write(path, [call, row("user", [{"type": "tool_result", "tool_use_id": "invocation",
+                  "content": [{"type": "text", "text": "[Subagent hand-back]\n  receipt-123\n  verified"}]}])])
+            self.assertIn("verified", handoffs(projects, "session")[0]["returned"])

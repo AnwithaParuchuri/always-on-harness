@@ -9,13 +9,20 @@ from zoneinfo import ZoneInfo
 from .actions import TOOLS as ACTIONS
 from .config import Settings, load_workflows
 from .example_tools import TOOLS
+from .grocery_research import research_tools
 from .input_event import turn_prompt
 from .runtime import ClaudeRuntime, RunError
 
 
 async def run_turn(payload, trace=None):
+    events = []
+    def record(kind, detail):
+        events.append((kind, detail))
+        if trace:
+            trace(kind, detail)
+
     settings = Settings.from_env()
-    tools = {**TOOLS, **ACTIONS}
+    tools = {**TOOLS, **ACTIONS, **research_tools(record)}
     profiles = load_workflows(settings, set(tools))
     profile = profiles[payload.get("workflow", "main")]
     event = payload["event"]
@@ -38,12 +45,6 @@ async def run_turn(payload, trace=None):
     if event["source"] not in {"chat", "timer", "job"}:
         # External observations can produce a reply. They cannot authorize tool actions.
         profile = replace(profile, tools=(), skills=(), memory_scope=None, subagents=None, tool_preset="scoped")
-    events = []
-    def record(kind, detail):
-        events.append((kind, detail))
-        if trace:
-            trace(kind, detail)
-
     async with asyncio.timeout(settings.timeout_seconds):
         result = await ClaudeRuntime(settings, tools).run(
             profile, prompt, payload["resume"], state, record,

@@ -6,7 +6,7 @@ import os
 import tempfile
 import tomllib
 from pathlib import Path
-from shutil import copy2
+from shutil import copy2, copytree
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 from typing import Literal
@@ -37,6 +37,7 @@ SKILL_BODY = "workflow-skill.md"
 
 
 class GymOptions(AgentOptions):
+    workflow: Literal["vibelife", "main"] = "vibelife"
     memory_mode: Literal["workspace", "native", "native-preview", "none"] = "workspace"
     reviewer: bool = False
     workspace_files: bool = True
@@ -49,12 +50,15 @@ class GymAgent(BaseAgent):
     if AgentCapabilities is not None:
         capabilities = AgentCapabilities(mcp_servers=True)
 
-    def __init__(self, *, max_turns=8, step_timeout=60, memory_mode="workspace", workspace_files=True, reviewer=False, **kwargs):
+    def __init__(self, *, max_turns=8, step_timeout=60, memory_mode="workspace", workspace_files=True, reviewer=False, workflow="vibelife", **kwargs):
         super().__init__(**kwargs)
         if memory_mode not in ("workspace", "native", "native-preview", "none"):
             raise ValueError("Unknown gym memory mode")
         self.workspace_files = str(workspace_files).lower() == "true" and memory_mode != "none"
         self.reviewer = str(reviewer).lower() == "true"
+        if workflow not in ("main", "vibelife"):
+            raise ValueError("Unknown gym workflow")
+        self.workflow = workflow
         self.memory_mode = memory_mode
         self.max_turns = int(max_turns)
         self.step_timeout = float(step_timeout)
@@ -83,6 +87,11 @@ class GymAgent(BaseAgent):
                 destination = staging / name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 copy2(ROOT / name, destination)
+            if self.workflow == "main":
+                for name in ("workflows.toml", "harness/__main__.py", "harness/actions.py", "harness/example_tools.py",
+                             "harness/grocery_research.py", "harness/gym/main_turn.py"):
+                    copy2(ROOT / name, staging / name)
+                copytree(ROOT / ".claude/skills", staging / ".claude/skills")
             copy2(self.prompt, staging / "prompt.md")
             if self.reviewer:
                 workflows = tomllib.loads((ROOT / "workflows.toml").read_text())["workflows"]
@@ -123,8 +132,9 @@ class GymAgent(BaseAgent):
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_TELEMETRY": "1",
         })
-        if output_tokens := self.extra_env.get("CLAUDE_CODE_MAX_OUTPUT_TOKENS") or os.getenv("CLAUDE_CODE_MAX_OUTPUT_TOKENS"):
-            env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = output_tokens
+        for setting in ("CLAUDE_CODE_MAX_OUTPUT_TOKENS", "HARNESS_MAX_BUDGET_USD"):
+            if value := self.extra_env.get(setting) or os.getenv(setting):
+                env[setting] = value
         with tempfile.TemporaryDirectory(prefix="harbor-instruction-") as temporary:
             prompt = Path(temporary) / "event.json"
             # Harbor supplies the step instruction and owns the simulation clock.
@@ -132,7 +142,8 @@ class GymAgent(BaseAgent):
                      "subject": self.logs_dir.parent.name, "data": {"text": instruction}}
             prompt.write_text(json.dumps(event), encoding="utf-8")
             await environment.upload_file(prompt, f"{REMOTE}/event.json")
-        result = await environment.exec("python -m harness.gym.turn", cwd=REMOTE, env=env,
+        module = "harness.gym.main_turn" if self.workflow == "main" else "harness.gym.turn"
+        result = await environment.exec(f"python -m {module}", cwd=REMOTE, env=env,
                                         timeout_sec=math.ceil(self.step_timeout) + 15)
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         if result.stderr:

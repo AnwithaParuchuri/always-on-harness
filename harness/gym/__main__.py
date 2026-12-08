@@ -14,6 +14,7 @@ from .report import save
 
 
 JOBS = GYM_DIR / "jobs"
+GROCERY = Path(__file__).with_name("scenarios") / "grocery-research"
 
 
 def main():
@@ -31,7 +32,7 @@ def main():
     recall.add_argument("--world-seed", type=int, help="Vary job receipts and option order while retaining the selected conversation(s)")
     recall.add_argument("--job-name")
     task_configs = sorted(TASKS.glob("*/task.toml"))
-    run.add_argument("--task", choices=tuple(path.parent.name for path in task_configs) or None)
+    run.add_argument("--task", choices=(*[path.parent.name for path in task_configs], GROCERY.name))
     run.add_argument("--job-name")
     run.add_argument("--reference", action="store_true", help="Run the original scripted Oracle")
     horizon = run.add_mutually_exclusive_group()
@@ -76,13 +77,17 @@ def main():
     if args.command == "report":
         print(save(args.job)[0])
         return
-    if not task_configs and args.command not in {"recall", "list"}:
+    grocery = args.command == "run" and args.task == GROCERY.name
+    if grocery and args.reference:
+        parser.error("The grocery research task evaluates the main workflow and its specialist")
+    if not grocery and not task_configs and args.command not in {"recall", "list"}:
         parser.error("no gym tasks found. Run python -m harness.gym setup first")
     if args.command == "list":
         for entry in task_configs:
             config = tomllib.loads(entry.read_text(encoding="utf-8"))
             print(f"{entry.parent.name}\t{len(config.get('steps', []))} steps")
         print("personamem-recall\t2 steps per seed, 128 seeds (use the recall command)")
+        print("grocery-research\t2 steps, main delegates research and saves the selected draft")
         return
     if args.command == "rsi-prepare":
         if not args.model:
@@ -129,6 +134,8 @@ def main():
             command.extend(["--model", args.model])
         command.extend(["--agent-kwarg", f"max_turns={args.max_turns}",
                         "--agent-kwarg", f"step_timeout={args.step_timeout}", "--agent-kwarg", f"memory_mode={args.memory_mode}"])
+    if grocery:
+        command.extend(["--agent-kwarg", "workflow=main"])
     if is_recall:
         if args.reviewer:
             command.extend(["--agent-kwarg", "reviewer=true"])
@@ -138,7 +145,7 @@ def main():
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
            "PYTHONPATH": os.pathsep.join(filter(None, (str(ROOT), os.getenv("PYTHONPATH"))))}
     with ExitStack() as stack:
-        dataset = TASKS
+        dataset = GROCERY.parent if grocery else TASKS
         if is_recall:
             from .recall import materialize
             GYM_DIR.mkdir(parents=True, exist_ok=True)
@@ -147,7 +154,7 @@ def main():
         elif args.opening_step or args.steps:
             GYM_DIR.mkdir(parents=True, exist_ok=True)
             dataset = Path(stack.enter_context(TemporaryDirectory(prefix="opening-", dir=GYM_DIR)))
-            for entry in task_configs:
+            for entry in ([GROCERY / "task.toml"] if grocery else task_configs):
                 if args.task is None or args.task == entry.parent.name:
                     copy_task(entry.parent, dataset / entry.parent.name, opening_step=args.opening_step, step_limit=args.steps)
         task_path = dataset / args.task if not is_recall and args.task else dataset
@@ -159,6 +166,12 @@ def main():
     print(path)
     if summary["scored_episodes"] != len(summary["episodes"]):
         raise SystemExit("Harbor reported an unscored episode")
+    if grocery:
+        expected_steps = ["research"] if args.opening_step or args.steps == 1 else ["research", "save"]
+        for trial in summary["episodes"]:
+            passed = [s["name"] for s in trial["steps"] if not s["exception"] and s["rewards"].get("reward") == 1]
+            if passed != expected_steps or trial["rewards"].get("reward") != 1:
+                raise SystemExit("The grocery research evaluation did not pass every requested step")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,10 @@ const html = readFileSync(new URL("chat.html", import.meta.url));
 const assets = new Map([
   ["/", ["text/html", html]],
   [
+    "/chat.css",
+    ["text/css", readFileSync(new URL("chat.css", import.meta.url))],
+  ],
+  [
     "/app.js",
     ["text/javascript", readFileSync(new URL("app.js", import.meta.url))],
   ],

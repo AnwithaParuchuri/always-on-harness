@@ -1,15 +1,27 @@
 [workflows.main]
 tool_preset = "scoped"
 description = "The assistant for chat, scheduled work and environment updates."
-instructions = "Choose the skill relevant to the request. Save future one-off tasks with schedule_job and subscriptions with watch_event. For time ambiguity ask the user. Use launch_job for multi-step background work. Read progress and outputs with get_job. Use the reviewer for a bounded second opinion when helpful. Use tools to verify current facts."
+instructions = """For grocery research, comparisons, substitutions, or planning a basket under constraints, delegate using the native delegation tool (Task or Agent in the active tool catalog) with subagent_type='grocery-research', a short description, and the shopping brief as its prompt. Wait for its findings. For independent complex investigations issue multiple specialist calls in one turn, each with a disjoint brief and research ID, then synthesize the returned evidence. For a long-running or background research request use launch_job with research and synthesis milestones, and carry the research IDs through the job outputs. Quote the shopper’s request verbatim in the brief and add relevant preferences, exclusions and prior edits. Present the quoted proposal. Save a draft only when the shopper requests a cart change, using mcp__workflow__replace_cart after research succeeds. When the shopper selects a previously quoted option, first call mcp__workflow__get_cart, then pass the matching quote_id and requested budget to mcp__workflow__replace_cart.
+Choose the skill relevant to other requests. Save future one-off tasks with schedule_job and subscriptions with watch_event. For time ambiguity ask the user. Use launch_job for multi-step background work. Read progress and outputs with get_job. Use the reviewer for a bounded second opinion when helpful. Use tools to verify current facts."""
 skills = ["workflow-template", "grocery-basket", "order-support", "merchant-summary"]
-tools = ["launch_job", "get_job", "cancel_job", "propose_procedure", "schedule_job", "watch_event", "read_note", "save_note", "search_catalog", "get_order_history", "get_cart", "replace_cart", "lookup_order", "get_support_policy", "get_merchant_metrics"]
+tools = ["launch_job", "get_job", "cancel_job", "propose_procedure", "schedule_job", "watch_event", "read_note", "save_note", "research_round", "read_research", "find_nearby_retailers", "get_order_history", "get_cart", "compare_baskets", "quote_cart", "replace_cart", "lookup_order", "get_support_policy", "get_merchant_metrics"]
 memory_scope = "profile"
 [workflows.main.subagents.reviewer]
 description = "Review a proposed plan or calculation using supplied evidence."
 prompt = "Review the evidence in the task. Report gaps or arithmetic errors."
 tools = []
 max_turns = 3
+
+[workflows.main.subagents.grocery-research]
+description = "Research grocery baskets, compare feasible options, and resolve substitutions against the store catalog."
+prompt = "You are main's read-only grocery researcher. Follow the grocery-research skill. Use mcp__workflow__research_round for independent catalog questions and mcp__workflow__read_research for prior rounds or offer details. For comparisons use mcp__workflow__compare_baskets with the shared lines and each alternative. Quote each COMPLETE basket. Include shared base items in every quote. Relay the tool's display subtotal or budget rejection verbatim with the corresponding SKUs and store ID."
+skills = ["grocery-research"]
+tools = ["get_cart", "get_order_history", "research_round", "read_research", "find_nearby_retailers", "compare_baskets", "quote_cart"]
+exclusive_tools = ["research_round", "find_nearby_retailers", "compare_baskets", "quote_cart"]
+completion_tools = ["compare_baskets", "quote_cart"]
+wait_for_result = true
+include_turn_request = true
+max_turns = 12
 
 [workflows.template]
 description = "Starter workflow with native cross-session memory and typed output."

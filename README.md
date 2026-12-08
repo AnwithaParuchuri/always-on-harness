@@ -10,7 +10,7 @@ Install Node 22.13+ and uv. Copy [`.env.example`](.env.example) to `.env` to set
 ./practice
 ```
 
-Open **http://127.0.0.1:8080**. For model calls, set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` in your shell or private `.env`. Each profile uses its own SDK configuration directory. The chat UI, replay and gateway tests run without a provider key. For local Qwen use the model-server command in the [gym guide](harness/gym/README.md#local-qwen-on-apple-silicon) and put these settings in `.env`:
+Open **http://127.0.0.1:8080** to chat with Main in Daybook. Choose **Research a basket** to fill the composer, edit the request, then send. Expand **Research activity** on the reply to inspect each recorded search round and its branch outcomes. The **Activity** tab shows this conversation’s jobs and any procedures submitted for review. For model calls, set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` in your shell or private `.env`. Each profile uses its own SDK configuration directory. The chat UI, replay and gateway tests run without a provider key. For local Qwen use the model-server command in the [gym guide](harness/gym/README.md#local-qwen-on-apple-silicon) and put these settings in `.env`:
 
 ```dotenv
 ANTHROPIC_BASE_URL=http://127.0.0.1:8765
@@ -20,15 +20,29 @@ HARNESS_TIMEOUT_SECONDS=180
 CLAUDE_CODE_MAX_OUTPUT_TOKENS=768
 ```
 
+### Practice grocery research
+
+Start a message with `@grocery-research` to explicitly request this specialist through main. Ordinary shopping questions can also be delegated by main. The gym uses the explicit form and verifies the actual SDK handoff.
+
+In the chat with **main**, ask “Research taco baskets with tortillas and roasted tomato salsa. Compare black beans versus tofu under $10 per basket. Leave my cart as it is.” Main can call the native `grocery-research` specialist, which searches the default practice market and quotes complete options. With one unit per item, the beans option costs $8.97 and the tofu option exceeds the cap by $0.47. Follow up with “Save the beans option to my draft cart.” Inspect the tool trace for the delegation, searches, quote, and subsequent cart write. [Design and handoff contract](specs/grocery-research-specialist.md)
+
+To practice localized search, ask “I’m in Mission. Which nearby store can supply the tofu option under $10?” The fixture has two stores serving Mission. Only Neighborhood Pantry can quote that basket under the cap ($9.47). Run `npm run test:live -- --grocery-only` to exercise the delegation and follow-up save through an isolated gateway.
+
+For longer research, ask main to launch a background job comparing the two Mission stores, preserve the evidence from each search round, and synthesize an answer from the quotes. The job pane tracks completed milestones. The run trace records branch starts and finishes. The specialist can reopen a research ID and expand a store/SKU offer. The spec includes the search algorithm, its evaluation design, and the [CORE deep research benchmark](https://arxiv.org/html/2611.07859v1).
+
+For the local Qwen practice server, allow a longer turn with `HARNESS_TIMEOUT_SECONDS=420 npm run test:live -- --grocery-only`. A delegated comparison took over three minutes on the development Mac.
+
 ### Three interview exercises
 
 1. **Delegation and durable work.** Tell main “Launch a background job. Pick a small grocery basket, calculate its subtotal, then audit the result using the previous output.” Open **Jobs and outputs**. Ask main to retrieve the job by ID. Try a different domain or specify a delay between two subgoals. Each committed step stores its output, run ID and position in the plan. The final step’s reply appears in the original chat.
 2. **A proactive watch.** Tell main “Notify me the first time order DD-1001 will arrive after 7 pm.” Wait until the watch appears in the job list. Run `npm run ingest -- orders harness/gym/scenarios/order-feed.ndjson`. The feed includes an on-time update, a late update, its duplicate, and an older update. The four routing decisions are `observed`, `wake`, `duplicate`, `stale`. The feed IDs are stable. For another independent live trial use new event IDs and newer timestamps, or use the isolated replay below.
-3. **Cross-session and procedural memory.** Tell main to save a distinctive pickup preference. Start a new chat and ask it to recall the preference. Ask main to propose a procedure learned during a job. Test it on another example, open **Procedural memory**, and record your verdict and evidence. Approved procedures load into subsequent turns for that profile. A procedure approval is a human evaluation. RSIHub measures candidate skills separately on benchmark tasks.
+3. **Cross-session and procedural memory.** Tell main to save a distinctive pickup preference. Start a new chat and ask it to recall the preference. Give Main a standing correction about how to handle a recurring task. Main uses the same native memory tools for routines and preferences. Each role’s routines live in the profile’s `procedure-<role>.md`. Main loads its own file on later turns. Each configured specialist receives its own file alongside its project skill. Explicit review through **Activity** remains available for a separately proposed procedure. A native write is model-driven. The live check verifies both the literal saved to disk and its use in a fresh chat. RSIHub evaluates changes to shared skills separately on benchmark tasks.
 
-For an opt-in **real-model regression**, run `npm run test:live` with your local or credentialed provider configured. It starts an isolated gateway, asks the model to create a job, restarts between subgoals, checks that main retrieves the output, tests fresh-chat memory, calls the reviewer, and evaluates a proposed procedure before approving it for a new chat. Use `npm run test:live -- --procedure-only` for the procedural-memory exercise alone. It prints the temporary evidence directory. Running against a hosted model uses that provider’s quota.
+For an opt-in **real-model regression**, run `npm run test:live` with your local or credentialed provider configured. It starts an isolated gateway, asks the model to create a job, restarts between subgoals, checks that main retrieves the output, tests fresh-chat memory, calls the reviewer, and evaluates a proposed procedure before approving it for a new chat. Use `npm run test:live -- --native-procedure-only` for a standing correction followed by an unprompted fresh-chat application, or `--procedure-only` for the explicit review path. It prints the temporary evidence directory. Running against a hosted model uses that provider’s quota.
 
 Practice fresh-chat recall with [128 seeded PersonaMem histories and simulated job logs](harness/gym/README.md#seeded-conversation-and-job-recall). Run the same Harbor seeds with different memory settings and compare field-level scores.
+
+The native procedure check verified that a fresh Qwen session loaded a saved role file. Local Qwen did not reliably save and apply the procedure verbatim end to end. The harness does not yet learn skill updates automatically from historical tool traces.
 
 ## Verify and evaluate
 

@@ -10,6 +10,16 @@ ROOT = Path(__file__).resolve().parent.parent
 SLUG = re.compile(r"[a-z][a-z0-9-]{0,63}")
 
 
+def project_skill(project_dir: Path, skill: str) -> Path:
+    if not isinstance(skill, str) or not SLUG.fullmatch(skill):
+        raise ValueError(f"Invalid skill name: {skill}")
+    root = project_dir / ".claude" / "skills"
+    path = (root / skill / "SKILL.md").resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file():
+        raise ValueError(f"Missing or invalid project skill: {skill}")
+    return path
+
+
 @dataclass(frozen=True)
 class Workflow:
     name: str
@@ -113,15 +123,31 @@ def load_workflows(settings: Settings, tool_names: set[str]) -> dict[str, Workfl
         )
         if workflow.tool_preset not in ("scoped", "claude_code"):
             raise ValueError(f"{name}: tool_preset must be scoped or claude_code")
+        skills_to_check = set(workflow.skills)
+        exclusive_tools = set()
         for agent, spec in (workflow.subagents or {}).items():
             if not SLUG.fullmatch(agent) or not spec.get("description") or not spec.get("prompt"):
                 raise ValueError(f"{name}: invalid subagent {agent}")
+            for flag in ("wait_for_result", "include_turn_request"):
+                if not isinstance(spec.get(flag, False), bool):
+                    raise ValueError(f"{agent}.{flag} must be a boolean")
             if set(spec.get("tools", [])) - set(workflow.tools):
                 raise ValueError(f"{agent}: delegated tools must be a subset of the parent tools")
-        for skill in workflow.skills:
-            skill_file = settings.project_dir / ".claude" / "skills" / skill / "SKILL.md"
-            if not SLUG.fullmatch(skill) or not skill_file.is_file():
-                raise ValueError(f"{name}: missing or invalid skill {skill}")
+            reserved = spec.get("exclusive_tools", [])
+            if not isinstance(reserved, list) or any(not isinstance(t, str) or t not in spec.get("tools", []) for t in reserved):
+                raise ValueError(f"{agent}: exclusive tools must be delegated to this subagent")
+            if exclusive_tools.intersection(reserved):
+                raise ValueError(f"{agent}: exclusive tools must have one owner")
+            exclusive_tools.update(reserved)
+            completion = spec.get("completion_tools", [])
+            if not isinstance(completion, list) or any(t not in spec.get("tools", []) for t in completion):
+                raise ValueError(f"{agent}: completion tools must be delegated to this subagent")
+            skills = spec.get("skills", [])
+            if not isinstance(skills, list) or any(not isinstance(s, str) for s in skills) or len(skills) != len(set(skills)):
+                raise ValueError(f"{agent}.skills must be a list of unique strings")
+            skills_to_check.update(skills)
+        for skill in skills_to_check:
+            project_skill(settings.project_dir, skill)
         unknown = set(workflow.tools) - tool_names
         if unknown:
             raise ValueError(f"{name}: unknown tools {', '.join(sorted(unknown))}")

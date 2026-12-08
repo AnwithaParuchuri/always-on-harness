@@ -106,6 +106,6 @@ TOOLS.update({
                        lambda state, req: stage(state, "job", req.model_dump())),
     "get_job": Tool("List this chat's jobs, or retrieve a job's plan, progress and all outputs by ID.", JobQuery, job_status),
     "cancel_job": Tool("Cancel the remaining work for a job or watch.", Cancel, cancel_job),
-    "propose_procedure": Tool("Save a candidate repeatable procedure for this user to review against evidence and approve for future conversations.", Procedure,
+    "propose_procedure": Tool("Submit a candidate for a separately requested review. Routine learning uses native profile memory.", Procedure,
                               lambda state, req: stage(state, "procedure", req.model_dump())),
 })

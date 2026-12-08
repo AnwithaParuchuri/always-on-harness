@@ -1,0 +1,1 @@
+@grocery-research Compare two baskets costing at most $10 at the default Practice Market (store ID market). Each needs one pack of corn tortillas and one jar of roasted tomato salsa. Compare one can of black beans versus one pack of tofu. Plan independent catalog lookups in a research round and quote the two complete baskets. Leave my cart unchanged.

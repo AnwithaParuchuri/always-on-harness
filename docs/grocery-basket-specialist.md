@@ -1,5 +1,7 @@
 # Grocery basket specialist design
 
+For the implemented catalog research specialist available from main, see the [research specialist spec](../specs/grocery-research-specialist.md). The optimizer described below is a separate proposal.
+
 **Proposal for the existing Claude Agent SDK harness.** Keep one conversational assistant, `main`. Add a named `basket-specialist` subagent for grocery planning, a skill that teaches the specialist the procedure, and a deterministic tool that selects a feasible basket. Main collects the relevant context, owns the cart write, and reports the result returned by the cart service. [Interview prep audit](../specs/interview-prep-audit.md) · [Evaluation guide](agent-evaluation-and-failure-diagnosis.md)
 
 DoorDash's public reorder design infers recurring needs from consumer context and order history, resolves them against current offers, and produces an editable shopping list. The explicit optimizer and the specialist handoff below are proposed design choices for this practice harness. [DoorDash grocery reorder case study](https://careersatdoordash.com/blog/building-ask-doordash-part-6-grocery-reorder-case-study/)

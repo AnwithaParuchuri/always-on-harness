@@ -12,10 +12,24 @@ const app = gateway({
   users: {},
   sources: {},
   runTurn: async (input, trace) => {
+    for (const round of [1, 2]) {
+      const branch = {
+        research_id: "budget-check",
+        round_number: round,
+        branch: 1,
+        objective:
+          round === 1 ? "Check the initial price" : "Find a cheaper option",
+        status: "matched",
+      };
+      trace("research_branch_finished", JSON.stringify(branch));
+    }
     trace("tool_succeeded", "browser-fixture");
     return {
       state: {},
-      output: "Received " + input.event.data.text,
+      output:
+        "Received " +
+        input.event.data.text +
+        "\n\n| Basket | Total |\n|---|---:|\n| Beans | **$8.97** |",
       usage: {},
       actions: [],
       sdk_session_id: crypto.randomUUID(),
@@ -88,6 +102,16 @@ try {
       "document.querySelector('#connection')?.textContent==='Gateway connected'",
     ),
   );
+  await js("document.querySelector('[data-draft]').click()");
+  assert(
+    (await js("document.querySelector('#message').value")).includes(
+      "@grocery-research",
+    ),
+  );
+  assert.equal(
+    await js("document.querySelectorAll('#history article').length"),
+    0,
+  );
   await js("document.querySelector('#new').click()");
   await until(() =>
     js(
@@ -102,6 +126,35 @@ try {
       "document.querySelector('#history')?.textContent.includes('Received browser check')",
     ),
   );
+  assert.equal(
+    await js("document.querySelector('#history td b').textContent"),
+    "$8.97",
+  );
+  await js("document.querySelector('[data-detail=research] summary').click()");
+  assert(
+    await js(
+      "document.querySelector('[data-detail=research][open]').innerText.includes('Round 2')",
+    ),
+  );
+  await js("document.querySelector('[data-panel=activity]').click()");
+  assert(
+    await js(
+      "document.querySelector('#activity').innerText.includes('No jobs in this conversation')",
+    ),
+  );
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await js("document.querySelector('#menu').click()");
+  assert(
+    await js(
+      "document.querySelector('#sidebar').classList.contains('visible')",
+    ),
+  );
+  assert(await js("document.documentElement.scrollWidth <= window.innerWidth"));
   await send("Page.reload");
   await until(() =>
     js(
@@ -114,7 +167,7 @@ try {
     ),
   );
   console.log(
-    "Chrome verified new chat, form submission, result rendering and conversation restore after reload.",
+    "Chrome verified starter drafts, chat submission, price tables, research rounds, activity, mobile navigation and chat restore.",
   );
 } finally {
   ws?.close();
